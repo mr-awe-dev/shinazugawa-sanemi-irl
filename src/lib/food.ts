@@ -56,6 +56,11 @@ export const FOOD_CATALOG: FoodCatalogItem[] = [
   { nama: 'Oatmeal', proteinPer100g: 13, kaloriPer100g: 389, porsiGram: 40, porsiLabel: '1 porsi' },
   { nama: 'Roti gandum', proteinPer100g: 12, kaloriPer100g: 250, porsiGram: 30, porsiLabel: '1 lembar' },
   { nama: 'Mie instan', proteinPer100g: 9, kaloriPer100g: 450, porsiGram: 85, porsiLabel: '1 bungkus' },
+  // Kebab: per 100 g diturunkan dari rentang data vendor per porsi.
+  // Besar 250 g ≈ 29 g protein / 550 kkal (rentang 20–38 g / 450–650 kkal).
+  { nama: 'Kebab besar', proteinPer100g: 11.6, kaloriPer100g: 220, porsiGram: 250, porsiLabel: '1 besar' },
+  // XL 350 g ≈ 40 g protein / 775 kkal (rentang 30–50 g / 650–900+ kkal).
+  { nama: 'Kebab XL', proteinPer100g: 11.4, kaloriPer100g: 221, porsiGram: 350, porsiLabel: '1 XL' },
   { nama: 'Pisang', proteinPer100g: 1.1, kaloriPer100g: 89, porsiGram: 120, porsiLabel: '1 buah' },
   { nama: 'Bayam', proteinPer100g: 2.9, kaloriPer100g: 23, porsiGram: 100, porsiLabel: '1 mangkuk' },
   { nama: 'Brokoli', proteinPer100g: 2.8, kaloriPer100g: 34, porsiGram: 100, porsiLabel: '1 mangkuk' },

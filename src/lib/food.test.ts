@@ -71,6 +71,20 @@ describe('katalog makanan', () => {
       expect(f.nama.trim()).toBe(f.nama)
     }
   })
+
+  it('kebab besar & XL masuk rentang data vendor per porsi', () => {
+    // Rentang user: besar 450–650 kkal / 20–38 g protein; XL 650–900+ kkal / 30–50 g.
+    const besar = entryFromFood(findFood('Kebab besar')!)
+    expect(entryKalori(besar)).toBeGreaterThanOrEqual(450)
+    expect(entryKalori(besar)).toBeLessThanOrEqual(650)
+    expect(entryProtein(besar)).toBeGreaterThanOrEqual(20)
+    expect(entryProtein(besar)).toBeLessThanOrEqual(38)
+
+    const xl = entryFromFood(findFood('Kebab XL')!)
+    expect(entryKalori(xl)).toBeGreaterThanOrEqual(650)
+    expect(entryProtein(xl)).toBeGreaterThanOrEqual(30)
+    expect(entryProtein(xl)).toBeLessThanOrEqual(50)
+  })
 })
 
 describe('perhitungan entri', () => {
