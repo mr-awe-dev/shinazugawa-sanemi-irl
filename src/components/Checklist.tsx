@@ -6,8 +6,10 @@ import {
   POPULAR_FOODS,
   allFoods,
   entryFromFood,
+  entryPorsi,
   entryProtein,
   findFood,
+  stepEntryGram,
   totalKalori,
   totalProtein,
   type FoodCatalogItem,
@@ -37,6 +39,10 @@ type Props = {
 function clampNum(v: number, lo: number, hi: number): number {
   if (!Number.isFinite(v)) return lo
   return Math.max(lo, Math.min(hi, v))
+}
+
+function fmtPorsi(p: number): string {
+  return Number.isInteger(p) ? String(p) : p.toFixed(1)
 }
 
 function Card({
@@ -74,7 +80,7 @@ function Card({
 // ---------- Ransum Hashira: log makanan -> protein otomatis ----------
 function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
   const [nama, setNama] = useState('')
-  const [gram, setGram] = useState('100')
+  const [qty, setQty] = useState('1')
   const [customProtein, setCustomProtein] = useState('')
   const [customKalori, setCustomKalori] = useState('')
   const [simpan, setSimpan] = useState(true)
@@ -84,6 +90,7 @@ function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
   const kcal = totalKalori(entries)
   const pct = Math.min(100, Math.round((total / 140) * 100))
   const known = findFood(nama, foodDb)
+  const porsiGram = known?.porsiGram ?? 100
   const canAdd = nama.trim().length > 0 && (known !== undefined || Number(customProtein) > 0)
 
   // Satu sumber kebenaran: daftar entri ditulis bersama protein_g turunannya.
@@ -99,9 +106,15 @@ function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
 
   const removeEntry = (id: string) => commit(entries.filter((e) => e.id !== id))
 
+  // Makanan dari katalog: qty = jumlah porsi (× porsiGram). Makanan baru: qty = gram.
+  const rawQty = Math.round(Number(qty))
+  const hintGram = known ? clampNum(rawQty, 1, 20) * porsiGram : clampNum(rawQty, 1, 2000)
+  const hintProtein = Math.round(
+    (hintGram * (known ? known.proteinPer100g : Number(customProtein) || 0)) / 100,
+  )
+
   const addFromForm = () => {
     if (!canAdd) return
-    const g = clampNum(Math.round(Number(gram)), 1, 2000)
     let f = known
     if (!f) {
       f = {
@@ -111,9 +124,9 @@ function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
       }
       if (simpan) onFoodDbChange([...foodDb, f])
     }
-    addFood(f, g)
+    addFood(f, hintGram)
     setNama('')
-    setGram('100')
+    setQty('1')
     setCustomProtein('')
     setCustomKalori('')
   }
@@ -145,15 +158,28 @@ function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
         <ul className="food-list">
           {entries.map((e) => (
             <li key={e.id} className="food-row">
-              <span className="food-name">{e.nama}</span>
-              <input
-                type="number" inputMode="numeric" className="food-gram" min={1} max={2000}
-                value={e.gram} disabled={readOnly} aria-label={`Gram ${e.nama}`}
-                onChange={(ev) => updateGram(e.id, Number(ev.target.value))}
-              />
-              <span className="unit">g → {Math.round(entryProtein(e))} g</span>
-              <button type="button" className="icon-btn" disabled={readOnly}
-                aria-label={`Hapus ${e.nama}`} onClick={() => removeEntry(e.id)}>×</button>
+              <div className="food-main">
+                <span className="food-name">{e.nama}</span>
+                <div className="porsi-step" role="group" aria-label={`Porsi ${e.nama}`}>
+                  <button type="button" className="step-btn" disabled={readOnly}
+                    aria-label={`Kurangi porsi ${e.nama}`}
+                    onClick={() => updateGram(e.id, stepEntryGram(e, -1))}>−</button>
+                  <span className="porsi-val">{fmtPorsi(entryPorsi(e))}×</span>
+                  <button type="button" className="step-btn" disabled={readOnly}
+                    aria-label={`Tambah porsi ${e.nama}`}
+                    onClick={() => updateGram(e.id, stepEntryGram(e, 1))}>+</button>
+                </div>
+                <button type="button" className="icon-btn" disabled={readOnly}
+                  aria-label={`Hapus ${e.nama}`} onClick={() => removeEntry(e.id)}>×</button>
+              </div>
+              <div className="food-sub">
+                <input
+                  type="number" inputMode="numeric" className="food-gram" min={1} max={2000}
+                  value={e.gram} disabled={readOnly} aria-label={`Gram ${e.nama}`}
+                  onChange={(ev) => updateGram(e.id, Number(ev.target.value))}
+                />
+                <span className="unit">g → {Math.round(entryProtein(e))} g protein</span>
+              </div>
             </li>
           ))}
         </ul>
@@ -173,14 +199,24 @@ function FoodCard({ log, readOnly, onChange, foodDb, onFoodDbChange }: Props) {
               ))}
             </datalist>
             <input
-              type="number" inputMode="numeric" className="food-gram" min={1} max={2000}
-              value={gram} aria-label="Jumlah gram"
-              onChange={(e) => setGram(e.target.value)}
+              type="number" inputMode="numeric" className="food-gram" min={1}
+              max={known ? 20 : 2000} value={qty}
+              aria-label={known ? 'Jumlah porsi' : 'Jumlah gram'}
+              onChange={(e) => setQty(e.target.value)}
             />
+            <span className="unit">
+              {known ? `porsi (${porsiGram} g) = ${hintGram} g` : 'gram'}
+            </span>
             <button type="button" className="btn-ghost" disabled={!canAdd} onClick={addFromForm}>
               Tambah
             </button>
           </div>
+
+          {nama.trim().length > 0 && (
+            <p className="muted food-hint">
+              {hintGram} g → ±{hintProtein} g protein
+            </p>
+          )}
 
           {nama.trim().length > 0 && !known && (
             <div className="food-custom">

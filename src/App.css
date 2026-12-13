@@ -1617,13 +1617,72 @@ textarea.paste-area {
 
 .food-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 8px;
   border-radius: var(--r-sm);
   background: var(--surface);
   box-shadow: var(--in-xs);
   color: var(--text);
+}
+
+.food-main,
+.food-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.porsi-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.step-btn {
+  min-height: 34px;
+  width: 34px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--sh-xs);
+  color: var(--accent-deep);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+:root[data-theme='dark'] .step-btn {
+  color: var(--accent-bright);
+}
+
+.step-btn:hover:not(:disabled) {
+  box-shadow: var(--sh-sm);
+}
+
+.step-btn:active:not(:disabled) {
+  box-shadow: var(--in-xs);
+}
+
+.step-btn:disabled {
+  color: var(--muted-2);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.porsi-val {
+  min-width: 34px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+}
+
+.food-hint {
+  margin: 4px 0 0;
 }
 
 .food-name {

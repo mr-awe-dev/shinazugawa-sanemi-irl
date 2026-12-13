@@ -5,10 +5,13 @@ import {
   allFoods,
   entryFromFood,
   entryKalori,
+  entryPorsi,
+  entryPorsiGram,
   entryProtein,
   findFood,
   sanitizeFoodDb,
   searchFood,
+  stepEntryGram,
   totalKalori,
   totalProtein,
   type FoodEntry,
@@ -86,6 +89,31 @@ describe('perhitungan entri', () => {
 
   it('gram bisa dioverride', () => {
     expect(entryFromFood(findFood('Tempe')!, 200).gram).toBe(200)
+  })
+
+  it('entryFromFood menyimpan porsiGram dari katalog', () => {
+    expect(entryFromFood(findFood('Telur ayam')!).porsiGram).toBe(55)
+    expect(entryFromFood(findFood('Mie instan')!).porsiGram).toBe(85)
+    expect(entryFromFood(findFood('Tempe')!).porsiGram).toBe(100)
+  })
+
+  it('entryPorsi menghitung jumlah porsi', () => {
+    expect(entryPorsi(entryFromFood(findFood('Telur ayam')!, 220))).toBe(4)
+    expect(entryPorsi(entryFromFood(findFood('Mie instan')!, 170))).toBe(2)
+  })
+
+  it('stepEntryGram menambah/mengurangi per porsi dan tidak pernah < 1 g', () => {
+    const telur = entryFromFood(findFood('Telur ayam')!)
+    expect(stepEntryGram(telur, 1)).toBe(110)
+    expect(stepEntryGram(telur, -1)).toBe(1) // 55 - 55 = 0 -> dijepit ke 1
+    expect(stepEntryGram({ ...telur, gram: 220 }, -1)).toBe(165)
+  })
+
+  it('entri lama tanpa porsiGram dianggap 100 g', () => {
+    const lama: FoodEntry = { id: 'x', nama: 'Lama', gram: 150, proteinPer100g: 10, kaloriPer100g: 50 }
+    expect(entryPorsiGram(lama)).toBe(100)
+    expect(entryPorsi(lama)).toBe(1.5)
+    expect(stepEntryGram(lama, 1)).toBe(250)
   })
 
   it('total dibulatkan', () => {

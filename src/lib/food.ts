@@ -7,6 +7,8 @@ export type FoodEntry = {
   gram: number
   proteinPer100g: number
   kaloriPer100g: number
+  /** Gram per 1 porsi/butir. Opsional: entri lama tanpa ini dianggap 100 g. */
+  porsiGram?: number
 }
 
 export type FoodCatalogItem = {
@@ -146,7 +148,23 @@ export function entryFromFood(food: FoodCatalogItem, gram?: number): FoodEntry {
     gram: gram ?? food.porsiGram ?? 100,
     proteinPer100g: food.proteinPer100g,
     kaloriPer100g: food.kaloriPer100g,
+    porsiGram: food.porsiGram ?? 100,
   }
+}
+
+/** Gram per porsi entri (entri lama tanpa porsiGram dianggap 100 g). */
+export function entryPorsiGram(e: FoodEntry): number {
+  return e.porsiGram && e.porsiGram > 0 ? e.porsiGram : 100
+}
+
+/** Jumlah porsi perkiraan, untuk label "≈ 2 porsi". */
+export function entryPorsi(e: FoodEntry): number {
+  return e.gram / entryPorsiGram(e)
+}
+
+/** Gram setelah menambah/mengurangi n porsi; tidak pernah di bawah 1 g. */
+export function stepEntryGram(e: FoodEntry, deltaPorsi: number): number {
+  return Math.max(1, Math.round(e.gram + deltaPorsi * entryPorsiGram(e)))
 }
 
 export function entryProtein(e: FoodEntry): number {
