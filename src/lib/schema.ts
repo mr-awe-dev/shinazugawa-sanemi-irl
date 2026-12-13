@@ -1,6 +1,8 @@
 // Schema inti Sanemi IRL — Web App saja (localStorage, tanpa auth/cloud).
 // Sumber: shinazugawa-sanemi-irl.md (PRD) + shinazugawa-sanemi-irl/*.md + CSV Notion.
 
+import { totalProtein, type FoodEntry } from './food'
+
 export type DailyLog = {
   date: string // YYYY-MM-DD
   protein_g: number
@@ -17,6 +19,15 @@ export type DailyLog = {
   berat_kg?: number
   pinggang_cm?: number
   catatan?: string
+  // ---- Input terstruktur (opsional; log lama tetap valid) ----
+  // Makanan yang dimakan hari itu. Bila ada isinya, protein_g diturunkan dari
+  // sini (lihat applyDerived) dan input manual protein jadi cadangan.
+  makanan?: FoodEntry[]
+  // Air dalam ml untuk tombol tambah-cepat; air_L diturunkan darinya.
+  air_ml?: number
+  // Jam tidur "HH:MM"; bila keduanya ada, tidur_jam = durasi otomatis.
+  tidur_mulai?: string
+  tidur_bangun?: string
 }
 
 export type WorkoutDay = { title: string; items: string[]; rest?: boolean }
@@ -210,4 +221,37 @@ export function recomputeLatihanDone(log: DailyLog, dateKey: string): boolean {
   if (items.length === 0 || isRestDay(dateKey)) return true
   if (!hasChecklist(log)) return log.latihan_done
   return workoutDoneCount(log, dateKey) === items.length
+}
+
+/** Durasi tidur (jam, 1 desimal) dari jam mulai & bangun "HH:MM".
+ *  Lintas tengah malam aman: 23:00 -> 06:30 = 7.5. Input tak valid = 0. */
+export function sleepDuration(mulai: string, bangun: string): number {
+  const toMin = (t: string): number | null => {
+    const [h, m] = t.split(':').map(Number)
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return null
+    return h * 60 + m
+  }
+  const a = toMin(mulai)
+  const b = toMin(bangun)
+  if (a === null || b === null) return 0
+  let diff = b - a
+  if (diff <= 0) diff += 1440
+  return Math.round(diff / 6) / 10
+}
+
+/** Satu sumber kebenaran nilai turunan (pola sama dengan recomputeLatihanDone).
+ *  Hanya menimpa nilai manual bila input terstruktur tersedia, sehingga log
+ *  lama dan input manual tetap berfungsi. Idempoten. */
+export function applyDerived(log: DailyLog): DailyLog {
+  const next = { ...log }
+  if (next.makanan && next.makanan.length > 0) {
+    next.protein_g = totalProtein(next.makanan)
+  }
+  if (typeof next.air_ml === 'number' && Number.isFinite(next.air_ml)) {
+    next.air_L = Math.round(Math.max(0, next.air_ml) / 100) / 10
+  }
+  if (next.tidur_mulai && next.tidur_bangun) {
+    next.tidur_jam = sleepDuration(next.tidur_mulai, next.tidur_bangun)
+  }
+  return next
 }

@@ -21,6 +21,7 @@ type Pending = {
   logs: number
   shifts: number
   meta: number
+  food: number
   warnings: string[]
   name: string
 }
@@ -46,7 +47,7 @@ export default function BackupPanel({ all, shifts, onImported }: Props) {
       if (!res.ok) {
         setStatus({ type: 'err', msg: res.error })
       } else {
-        setPending({ data: res.data, logs: res.logs, shifts: res.shifts, meta: res.meta, warnings: res.warnings, name: f.name })
+        setPending({ data: res.data, logs: res.logs, shifts: res.shifts, meta: res.meta, food: res.food, warnings: res.warnings, name: f.name })
         setStatus(null)
       }
     } catch {
@@ -62,7 +63,7 @@ export default function BackupPanel({ all, shifts, onImported }: Props) {
     try {
       applyBackup(pending.data)
       onImported(pending.data)
-      setStatus({ type: 'ok', msg: `Restore berhasil: ${pending.logs} log, ${pending.shifts} shift, ${pending.meta} evaluasi.` })
+      setStatus({ type: 'ok', msg: `Restore berhasil: ${pending.logs} log, ${pending.shifts} shift, ${pending.meta} evaluasi, ${pending.food} makanan katalog.` })
       setPending(null)
     } catch (e) {
       setStatus({ type: 'err', msg: e instanceof Error ? e.message : 'Restore gagal.' })
@@ -101,7 +102,7 @@ export default function BackupPanel({ all, shifts, onImported }: Props) {
         <div className="restore-preview">
           <p>
             <strong>{pending.name}</strong> berisi {pending.logs} log harian, {pending.shifts} jadwal shift,
-            {pending.meta} evaluasi bulanan.
+            {pending.meta} evaluasi bulanan, {pending.food} makanan katalog.
           </p>
           {pending.warnings.length > 0 && (
             <ul>

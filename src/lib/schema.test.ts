@@ -4,12 +4,14 @@ import {
   THRESHOLD,
   WEEKLY_MENU,
   addDays,
+  applyDerived,
   canEdit,
   defaultMenuForDate,
   emptyLog,
   isRestDay,
   recomputeLatihanDone,
   scoredTaskIdsFor,
+  sleepDuration,
   taskDone,
   toDateKey,
   todayKey,
@@ -216,5 +218,63 @@ describe('defaultMenuForDate', () => {
   it('mengembalikan judul menu sesuai hari', () => {
     expect(defaultMenuForDate(MON)).toBe(WEEKLY_MENU[1].title)
     expect(defaultMenuForDate(SAT)).toBe(WEEKLY_MENU[6].title)
+  })
+})
+
+describe('sleepDuration', () => {
+  it('lintas tengah malam dihitung benar', () => {
+    expect(sleepDuration('23:00', '06:30')).toBe(7.5)
+    expect(sleepDuration('22:15', '05:45')).toBe(7.5)
+  })
+
+  it('jam yang sama dianggap 24 jam? tidak — jatuh ke 24 jam penuh', () => {
+    // diff <= 0 ditambah 1440: 08:00 -> 08:00 berarti 24 jam (bukan 0)
+    expect(sleepDuration('08:00', '08:00')).toBe(24)
+  })
+
+  it('durasi siang hari tanpa melewati tengah malam', () => {
+    expect(sleepDuration('13:00', '14:30')).toBe(1.5)
+  })
+
+  it('input tidak valid = 0', () => {
+    expect(sleepDuration('', '06:30')).toBe(0)
+    expect(sleepDuration('xx', '06:30')).toBe(0)
+  })
+})
+
+describe('applyDerived', () => {
+  const entries = [
+    { id: 'a', nama: 'Telur ayam', gram: 55, proteinPer100g: 13, kaloriPer100g: 154 },
+    { id: 'b', nama: 'Dada ayam', gram: 150, proteinPer100g: 31, kaloriPer100g: 165 },
+  ]
+
+  it('makanan menimpa protein_g dengan total', () => {
+    const out = applyDerived(filled(MON, { protein_g: 5, makanan: entries }))
+    expect(out.protein_g).toBe(Math.round(55 * 0.13 + 150 * 0.31))
+  })
+
+  it('air_ml menimpa air_L', () => {
+    expect(applyDerived(filled(MON, { air_L: 0, air_ml: 1250 })).air_L).toBe(1.3)
+    expect(applyDerived(filled(MON, { air_L: 9, air_ml: 3000 })).air_L).toBe(3)
+  })
+
+  it('jam tidur menimpa tidur_jam dengan durasi', () => {
+    const out = applyDerived(filled(MON, { tidur_jam: 0, tidur_mulai: '23:00', tidur_bangun: '06:30' }))
+    expect(out.tidur_jam).toBe(7.5)
+  })
+
+  it('log lama tanpa field baru tidak berubah (input manual dipertahankan)', () => {
+    const old = filled(MON, { protein_g: 123, air_L: 2.5, tidur_jam: 6 })
+    expect(applyDerived(old)).toEqual(old)
+  })
+
+  it('daftar makanan kosong tidak menimpa protein manual', () => {
+    const out = applyDerived(filled(MON, { protein_g: 120, makanan: [] }))
+    expect(out.protein_g).toBe(120)
+  })
+
+  it('idempoten', () => {
+    const once = applyDerived(filled(MON, { air_ml: 750, tidur_mulai: '01:00', tidur_bangun: '09:00', makanan: entries }))
+    expect(applyDerived(once)).toEqual(once)
   })
 })

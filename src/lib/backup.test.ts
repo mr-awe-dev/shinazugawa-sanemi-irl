@@ -51,6 +51,7 @@ describe('parseBackupText — validasi isi', () => {
     expect(r.logs).toBe(0)
     expect(r.shifts).toBe(0)
     expect(r.meta).toBe(0)
+    expect(r.food).toBe(0)
     expect(r.warnings).toEqual([])
   })
 
@@ -112,6 +113,33 @@ describe('parseBackupText — baris rusak dilewati, bukan membatalkan import', (
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.data.meta['2026-10']).toEqual({ eval: '', deloadDone: false })
+  })
+
+  it('menyimpan katalog makanan valid dan melewati yang rusak', () => {
+    const r = parseBackupText(
+      backupJson({
+        food: [
+          { nama: 'Bubur ayam', proteinPer100g: 6, kaloriPer100g: 90, porsiGram: 250, porsiLabel: '1 mangkuk' },
+          { nama: '', proteinPer100g: 1, kaloriPer100g: 1 },
+          { nama: 'Rusak', proteinPer100g: 'x', kaloriPer100g: 1 },
+        ],
+      }),
+    )
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.food).toBe(1)
+    expect(r.data.food[0]).toEqual({
+      nama: 'Bubur ayam', proteinPer100g: 6, kaloriPer100g: 90, porsiGram: 250, porsiLabel: '1 mangkuk',
+    })
+    expect(r.warnings).toHaveLength(1)
+  })
+
+  it('backup v1 lama (tanpa katalog makanan) tetap diterima', () => {
+    const r = parseBackupText(backupJson({ version: 1 }))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.data.food).toEqual([])
+    expect(r.warnings).toEqual([])
   })
 })
 

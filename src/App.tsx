@@ -27,7 +27,7 @@ import Charts from './components/Charts'
 import History from './components/History'
 import MonthlyRecap from './components/MonthlyRecap'
 import WeeklyRecap from './components/WeeklyRecap'
-import { addDays, canEdit, todayKey, type DailyLog } from './lib/schema'
+import { addDays, applyDerived, canEdit, todayKey, type DailyLog } from './lib/schema'
 import {
   getShift,
   isReminderDue,
@@ -49,6 +49,7 @@ import {
   stopAlarm,
 } from './lib/notify'
 import { getLog, loadAll, saveAll } from './lib/store'
+import { loadFoodDb, saveFoodDb, type FoodCatalogItem } from './lib/food'
 import { getProgress } from './lib/stats'
 import { loadMeta, saveMeta, type MonthMeta } from './lib/meta'
 import {
@@ -77,6 +78,7 @@ export default function App() {
   const [all, setAll] = useState<Record<string, DailyLog>>(() => loadAll())
   const [shifts, setShifts] = useState<Record<string, ShiftCode>>(() => loadShifts())
   const [meta, setMeta] = useState<Record<string, MonthMeta>>(() => loadMeta())
+  const [foodDb, setFoodDb] = useState<FoodCatalogItem[]>(() => loadFoodDb())
   const [notifyOn, setNotifyOn] = useState<boolean>(() => loadNotifyPref())
   const [dateKey, setDateKey] = useState(todayKey())
   const [tab, setTab] = useState<Tab>('hari')
@@ -108,6 +110,10 @@ export default function App() {
   useEffect(() => {
     saveMeta(meta)
   }, [meta])
+
+  useEffect(() => {
+    saveFoodDb(foodDb)
+  }, [foodDb])
 
   // Penjadwal notifikasi lokal: jam pengingat shift HARI INI yang masih di depan.
   // fireReminder membaca progres terbaru dari localStorage saat bunyi (anti-stale).
@@ -150,7 +156,9 @@ export default function App() {
 
   const patch = (p: Partial<DailyLog>) => {
     if (!editable) return
-    setAll((prev) => ({ ...prev, [dateKey]: { ...getLog(prev, dateKey), ...p } }))
+    // applyDerived menyalakan protein_g / air_L / tidur_jam dari input terstruktur
+    // (makanan, air_ml, jam tidur) supaya Charts, Rekap, dan Backup tetap konsisten.
+    setAll((prev) => ({ ...prev, [dateKey]: applyDerived({ ...getLog(prev, dateKey), ...p }) }))
   }
 
   const setShift = (date: string, code: ShiftCode | null) => {
@@ -179,6 +187,7 @@ export default function App() {
     setAll(data.logs)
     setShifts(data.shifts)
     setMeta(data.meta)
+    setFoodDb(data.food ?? [])
   }
 
   const handleNotifyToggle = (on: boolean) => {
@@ -262,7 +271,8 @@ export default function App() {
                 </p>
               )}
               <ProgressBar log={log} />
-              <Checklist log={log} readOnly={!editable} onChange={patch} />
+              <Checklist log={log} readOnly={!editable} onChange={patch}
+                foodDb={foodDb} onFoodDbChange={setFoodDb} />
               {isToday && (
                 <ReminderCard
                   enabled={notifyOn}

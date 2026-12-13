@@ -2,16 +2,19 @@ import type { DailyLog } from './schema'
 import { recomputeLatihanDone } from './schema'
 import type { ShiftCode } from './shift'
 import type { MonthMeta } from './meta'
+import { sanitizeFoodDb, type FoodCatalogItem } from './food'
 
-// Backup penuh: 3 kunci localStorage dalam 1 file JSON + export CSV untuk Excel/Notion.
+// Backup penuh: semua kunci localStorage dalam 1 file JSON + export CSV untuk Excel/Notion.
 // Import menimpa seluruh data (snapshot), jadi UI selalu konfirmasi dulu.
 
 export const BACKUP_APP = 'sanemi-irl-tracker'
-export const BACKUP_VERSION = 1
+// v2: menambah katalog makanan custom. File v1 lama tetap bisa di-restore.
+export const BACKUP_VERSION = 2
 
 const LOGS_KEY = 'sanemi-logs-v1'
 const SHIFTS_KEY = 'sanemi-shifts-v1'
 const META_KEY = 'sanemi-meta-v1'
+const FOODDB_KEY = 'sanemi-fooddb-v1'
 
 export type BackupFile = {
   app: string
@@ -20,6 +23,7 @@ export type BackupFile = {
   logs: Record<string, DailyLog>
   shifts: Record<string, ShiftCode>
   meta: Record<string, MonthMeta>
+  food: FoodCatalogItem[]
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -33,6 +37,17 @@ function readKey(key: string): Record<string, never> {
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, never>) : {}
   } catch {
     return {}
+  }
+}
+
+function readArray<T>(key: string): T[] {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as T[]) : []
+  } catch {
+    return []
   }
 }
 
@@ -62,6 +77,7 @@ export function exportJSON(): void {
     logs: readKey(LOGS_KEY) as unknown as Record<string, DailyLog>,
     shifts: readKey(SHIFTS_KEY) as unknown as Record<string, ShiftCode>,
     meta: readKey(META_KEY) as unknown as Record<string, MonthMeta>,
+    food: sanitizeFoodDb(readArray(FOODDB_KEY)),
   }
   download(`sanemi-backup-${stamp()}.json`, JSON.stringify(data, null, 2), 'application/json')
 }
@@ -92,7 +108,7 @@ export function exportCSV(
 }
 
 export type ParseResult =
-  | { ok: true; data: BackupFile; logs: number; shifts: number; meta: number; warnings: string[] }
+  | { ok: true; data: BackupFile; logs: number; shifts: number; meta: number; food: number; warnings: string[] }
   | { ok: false; error: string }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -147,17 +163,23 @@ export function parseBackupText(text: string): ParseResult {
     }
   }
 
+  const food = sanitizeFoodDb(raw.food)
+  if (Array.isArray(raw.food) && food.length < raw.food.length) {
+    warnings.push(`${raw.food.length - food.length} makanan katalog dilewati (rusak).`)
+  }
+
   return {
     ok: true,
     data: {
       app: BACKUP_APP,
       version: BACKUP_VERSION,
       exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
-      logs, shifts, meta,
+      logs, shifts, meta, food,
     },
     logs: Object.keys(logs).length,
     shifts: Object.keys(shifts).length,
     meta: Object.keys(meta).length,
+    food: food.length,
     warnings,
   }
 }
@@ -168,6 +190,7 @@ export function applyBackup(data: BackupFile): void {
     localStorage.setItem(LOGS_KEY, JSON.stringify(data.logs))
     localStorage.setItem(SHIFTS_KEY, JSON.stringify(data.shifts))
     localStorage.setItem(META_KEY, JSON.stringify(data.meta))
+    localStorage.setItem(FOODDB_KEY, JSON.stringify(data.food ?? []))
   } catch {
     throw new Error('Gagal menulis ke penyimpanan (penuh / mode privat?).')
   }
